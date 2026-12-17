@@ -98,7 +98,7 @@ backend/
     planner.py    checkpoints, scoring, ranking, heatmap frames
     corridor.py   heatmap grid
     mock.py       offline providers (PROVIDERS=mock)
-  planner/tests/  44 tests (rules, HOS, geometry, ranking, API)
+  planner/tests/  50 tests (rules, HOS, geometry, ranking, weather parsing, API)
 frontend/src/
   components/     TripForm, PlaceInput, RouteCards, RouteDetails, MapView, ForecastPanel
   lib/            heat (blending, truck position, risk segments), format, colors
