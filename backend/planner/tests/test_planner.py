@@ -50,6 +50,9 @@ class Recommendation(SimpleTestCase):
         self.assertEqual(self.best([route("A", avg=0.4), route("B", avg=0.2, hours=11)]), "B")
         self.assertEqual(self.best([route("A", hours=11), route("B", hours=10)]), "B")
 
+    def test_tiny_average_risk_difference_does_not_beat_much_shorter_time(self):
+        self.assertEqual(self.best([route("A", avg=0.04, hours=9.5), route("B", avg=0.02, hours=21.7)]), "A")
+
     def test_no_travel_is_worst(self):
         self.assertEqual(self.best([route("A", no_travel=5), route("B", severe=200)]), "B")
 

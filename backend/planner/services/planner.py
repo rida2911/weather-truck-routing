@@ -79,15 +79,24 @@ def summarize(cp_rows: list[dict], total_mi: float) -> dict:
     }
 
 
+AVG_RISK_STEP = 0.1  # average-risk differences smaller than a tenth of a level are a tie
+
+
 def ranking_key(route: dict) -> tuple:
     """Lower is better. Order follows the brief; No Travel miles come first because
-    they are worse than Severe (the brief's list starts at Severe)."""
+    they are worse than Severe (the brief's list starts at Severe).
+
+    Average risk is compared in steps of 0.1 of a level. Without this, a near-zero
+    difference (0.02 vs 0.04, i.e. one Moderate checkpoint) would pick a route that is
+    many hours longer, which is not "balancing weather risk and travel time".
+    Severe/High miles are compared exactly: those are real hazards.
+    """
     rm = route["risk_miles"]
     return (
         round(rm["No Travel"], 1),
         round(rm["Severe"], 1),
         round(rm["High"], 1),
-        round(route["avg_risk"], 2),
+        round(route["avg_risk"] / AVG_RISK_STEP),
         route["elapsed_s"],
     )
 

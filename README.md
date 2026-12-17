@@ -48,7 +48,7 @@ Routes are sorted by these keys, in order (lower is better):
 1. **No Travel miles.** These are worse than Severe, so they come first.
 2. **Severe miles**
 3. **High miles**
-4. **Average risk.** This is the mile-weighted level, from 0 to 4.
+4. **Average risk.** This is the mile-weighted level, from 0 to 4. Differences smaller than 0.1 count as a tie, so a near-identical risk score never picks a route that is hours longer.
 5. **Travel time.** This includes rest stops.
 
 The reason shown in the UI names the first key that separated the winner from the runner-up. For example: *"Route B has the fewest Severe miles (0 mi vs 42 mi on Route A)."* If every route crosses No Travel conditions, the app says so and suggests a later departure or a lighter load.
