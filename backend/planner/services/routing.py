@@ -74,13 +74,12 @@ def via_points(base: TimedPolyline, origin: LonLat, destination: LonLat) -> list
     crow = haversine_m(origin, destination)
     offset = min(max(0.15 * crow, 15 * M_PER_MILE), 120 * M_PER_MILE)
     points: list[LonLat] = []
-    for frac in (0.5, 0.35, 0.65):
+    # Both sides at the midpoint first, then one more candidate per side further along.
+    for frac, side in ((0.5, 90), (0.5, -90), (0.35, 90), (0.65, -90)):
         anchor, _ = base.at_distance(base.length_m * frac)
         ahead, _ = base.at_distance(min(base.length_m, base.length_m * frac + 5000))
         behind, _ = base.at_distance(max(0.0, base.length_m * frac - 5000))
-        heading = bearing_deg(behind, ahead)
-        for side in (90, -90):
-            points.append(destination_point(anchor, heading + side, offset))
+        points.append(destination_point(anchor, bearing_deg(behind, ahead) + side, offset))
     return points
 
 
@@ -107,7 +106,7 @@ def route_options(origin: LonLat, destination: LonLat, wanted: int = 3) -> list[
                 return None
             return _to_option(res[0], "osrm-via") if res else None
 
-        with ThreadPoolExecutor(max_workers=3) as pool:
+        with ThreadPoolExecutor(max_workers=4) as pool:
             candidates = list(pool.map(fetch, vias))
         for cand in candidates:
             if len(options) >= wanted:

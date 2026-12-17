@@ -20,6 +20,20 @@ def haversine_m(a: LonLat, b: LonLat) -> float:
     return 2 * EARTH_RADIUS_M * math.asin(min(1.0, math.sqrt(h)))
 
 
+def segment_lengths_m(coords: list[LonLat]) -> list[float]:
+    """Lengths of consecutive segments. Equirectangular approximation: for segments of
+    a few hundred metres it matches haversine to well under 0.1% and is much faster."""
+    k = math.pi / 180 * EARTH_RADIUS_M
+    out = []
+    lon0, lat0 = coords[0]
+    for lon1, lat1 in coords[1:]:
+        dx = (lon1 - lon0) * math.cos((lat0 + lat1) * math.pi / 360)
+        dy = lat1 - lat0
+        out.append(k * math.sqrt(dx * dx + dy * dy))
+        lon0, lat0 = lon1, lat1
+    return out
+
+
 def bearing_deg(a: LonLat, b: LonLat) -> float:
     lon1, lat1 = map(math.radians, a)
     lon2, lat2 = map(math.radians, b)
@@ -53,28 +67,38 @@ class TimedPolyline:
     cum_time: list[float] = field(default_factory=list)
 
     @classmethod
-    def build(cls, coords: list[LonLat], seg_durations: list[float] | None, max_speed_mps: float):
+    def build(cls, coords: list[LonLat], seg_durations: list[float] | None, max_speed_mps: float,
+              min_segment_m: float = 150.0):
         """Build from coordinates and (optional) per-segment durations.
 
         Segment distances are always recomputed from the geometry so that they are
         consistent with the coordinates. Each segment's speed is capped at
         ``max_speed_mps`` (trucks are slower than the car profile of public routers).
+        Consecutive tiny segments are merged (durations summed) until they are at least
+        ``min_segment_m`` long: routers return a vertex every few metres, which only
+        costs CPU without changing distances or ETAs.
         """
         if len(coords) < 2:
             raise ValueError("Route geometry needs at least two points")
-        seg_d = [haversine_m(coords[i], coords[i + 1]) for i in range(len(coords) - 1)]
+        seg_d = segment_lengths_m(coords)
         if seg_durations is None or len(seg_durations) != len(seg_d):
             seg_t = [d / max_speed_mps for d in seg_d]
         else:
-            seg_t = []
-            for d, t in zip(seg_d, seg_durations):
-                min_t = d / max_speed_mps
-                seg_t.append(max(t, min_t))
+            seg_t = [max(t, d / max_speed_mps) for d, t in zip(seg_d, seg_durations)]
+
+        kept = [coords[0]]
         cum_d, cum_t = [0.0], [0.0]
-        for d, t in zip(seg_d, seg_t):
-            cum_d.append(cum_d[-1] + d)
-            cum_t.append(cum_t[-1] + t)
-        return cls(coords=list(coords), cum_dist=cum_d, cum_time=cum_t)
+        acc_d = acc_t = 0.0
+        last = len(seg_d) - 1
+        for i, (d, t) in enumerate(zip(seg_d, seg_t)):
+            acc_d += d
+            acc_t += t
+            if acc_d >= min_segment_m or i == last:
+                kept.append(coords[i + 1])
+                cum_d.append(cum_d[-1] + acc_d)
+                cum_t.append(cum_t[-1] + acc_t)
+                acc_d = acc_t = 0.0
+        return cls(coords=kept, cum_dist=cum_d, cum_time=cum_t)
 
     @property
     def length_m(self) -> float:
@@ -137,34 +161,3 @@ class PointIndex:
                     if haversine_m(p, q) <= self.radius_m:
                         return True
         return False
-
-
-def simplify(coords: list[LonLat], tolerance_deg: float = 0.0003) -> list[LonLat]:
-    """Ramer–Douglas–Peucker simplification (iterative), used only for map output."""
-    if len(coords) < 3:
-        return list(coords)
-    keep = [False] * len(coords)
-    keep[0] = keep[-1] = True
-    stack = [(0, len(coords) - 1)]
-    tol2 = tolerance_deg * tolerance_deg
-    while stack:
-        start, end = stack.pop()
-        ax, ay = coords[start]
-        bx, by = coords[end]
-        dx, dy = bx - ax, by - ay
-        seg2 = dx * dx + dy * dy
-        best_i, best_d = -1, -1.0
-        for i in range(start + 1, end):
-            px, py = coords[i]
-            if seg2 == 0:
-                d2 = (px - ax) ** 2 + (py - ay) ** 2
-            else:
-                t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / seg2))
-                d2 = (px - ax - t * dx) ** 2 + (py - ay - t * dy) ** 2
-            if d2 > best_d:
-                best_i, best_d = i, d2
-        if best_d > tol2:
-            keep[best_i] = True
-            stack.append((start, best_i))
-            stack.append((best_i, end))
-    return [c for c, k in zip(coords, keep) if k]

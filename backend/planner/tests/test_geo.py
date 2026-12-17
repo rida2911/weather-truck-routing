@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from planner.services.geo import M_PER_MILE, PointIndex, TimedPolyline, haversine_m, simplify
+from planner.services.geo import M_PER_MILE, PointIndex, TimedPolyline, haversine_m
 
 
 class Geo(SimpleTestCase):
@@ -22,7 +22,7 @@ class Geo(SimpleTestCase):
         self.assertEqual(line.driving_s, 100_000.0)
 
     def test_interpolation(self):
-        line = TimedPolyline.build(self.coords, None, max_speed_mps=30.0)
+        line = TimedPolyline.build(self.coords, None, max_speed_mps=30.0, min_segment_m=0)
         p, t = line.at_distance(line.length_m / 2)
         self.assertAlmostEqual(p[0], 5.0, places=6)
         self.assertAlmostEqual(t, line.driving_s / 2, places=3)
@@ -34,6 +34,11 @@ class Geo(SimpleTestCase):
         self.assertTrue(idx.near((0.005, 0.0)))
         self.assertFalse(idx.near((0.02, 0.0)))
 
-    def test_simplify_keeps_endpoints(self):
-        out = simplify(self.coords)
-        self.assertEqual(out, [(0.0, 0.0), (10.0, 0.0)])
+    def test_tiny_segments_are_merged_without_changing_totals(self):
+        dense = [(i * 0.0001, 0.0) for i in range(1001)]  # ~11 m apart
+        durations = [1.0] * 1000
+        merged = TimedPolyline.build(dense, durations, max_speed_mps=30.0, min_segment_m=150)
+        raw = TimedPolyline.build(dense, durations, max_speed_mps=30.0, min_segment_m=0)
+        self.assertLess(len(merged.coords), 100)
+        self.assertAlmostEqual(merged.length_m, raw.length_m, places=3)
+        self.assertAlmostEqual(merged.driving_s, raw.driving_s, places=6)

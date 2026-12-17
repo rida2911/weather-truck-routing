@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import time
 from datetime import datetime
 
@@ -11,6 +12,8 @@ from rest_framework.throttling import AnonRateThrottle
 from .services.http import UpstreamError
 from .services.planner import MAX_HEATMAP_POINTS, heatmap, plan_trip, search_places
 from .services.routing import is_finite_point
+
+log = logging.getLogger(__name__)
 
 MAX_LOAD_LBS = 120_000
 MAX_DEPARTURE_AHEAD_S = 7 * 86400
@@ -92,6 +95,7 @@ def plan(request):
     if not s.is_valid():
         return Response({"error": "Invalid input.", "fields": s.errors}, status=400)
     d = s.validated_data
+    started = time.monotonic()
     try:
         result = plan_trip(
             origin=(d["origin"]["lon"], d["origin"]["lat"]),
@@ -102,7 +106,9 @@ def plan(request):
             hos_enabled=d["hos"],
         )
     except UpstreamError as exc:
+        log.warning("plan failed after %.1fs: %s", time.monotonic() - started, exc)
         return _upstream(exc)
+    log.info("plan ok in %.1fs (%d routes)", time.monotonic() - started, len(result["routes"]))
     return Response(result)
 
 

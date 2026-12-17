@@ -7,7 +7,7 @@ from django.conf import settings
 
 from . import geocoding, hos, mock, routing, weather
 from .corridor import corridor_grid
-from .geo import M_PER_MILE, LonLat, TimedPolyline, simplify
+from .geo import M_PER_MILE, LonLat, TimedPolyline
 from .http import UpstreamError
 from .risk import LEVEL_NAMES, NO_TRAVEL, assess
 
@@ -178,7 +178,7 @@ def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs
             "drive_s": int(line.driving_s),
             "elapsed_s": int(elapsed),
             "arrival": int(departure_ts + elapsed),
-            "geometry": [[round(x, 5), round(y, 5)] for x, y in simplify(line.coords)],
+            "geometry": [[round(x, 5), round(y, 5)] for x, y in line.resample(max(300.0, line.length_m / 1500))],
             "checkpoints": rows,
             "stops": stops,
             "timeline": timeline,

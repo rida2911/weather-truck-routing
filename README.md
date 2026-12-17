@@ -62,7 +62,7 @@ The reason shown in the UI names the first key that separated the winner from th
 
 ## Getting 3 routes
 
-OSRM often returns only one or two alternatives on long trips. When it does, the backend adds candidates by routing through via points. These sit about 15% of the trip distance to the left and right of the fastest route, at 35%, 50% and 65% of the way along. The backend then:
+OSRM often returns only one or two alternatives on long trips. When it does, the backend adds candidates by routing through via points. These sit about 15% of the trip distance to either side of the fastest route: both sides at its midpoint, and one side each at 35% and 65% of the way along. The backend then:
 - drops candidates that are more than 80% the same road as a route it already kept
 - drops candidates that take more than 1.6× the fastest time
 
