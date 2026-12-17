@@ -13,6 +13,8 @@ export interface Checkpoint {
   eta: number
   utc_offset_s: number
   tz: string
+  /** IANA zone (e.g. America/Chicago) for proper abbreviations like CST/CDT */
+  tz_name: string
   wind_mph: number
   gust_mph: number
   rain_in_hr: number

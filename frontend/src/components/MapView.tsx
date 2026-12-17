@@ -168,7 +168,7 @@ export default function MapView({ plan, selectedId, onSelect, heat, hour, metric
           .setHTML(
             `<div class="pop"><div class="pop-title">Route ${esc(route.id)} · mile ${cp.mile.toFixed(0)}</div>
              <div class="pop-level" style="background:${LEVEL_COLORS[cp.level]}">${esc(cp.level_name)}</div>
-             <div>ETA ${esc(formatAt(cp.eta, cp.utc_offset_s, cp.tz))}</div>
+             <div>ETA ${esc(formatAt(cp.eta, cp.utc_offset_s, cp.tz, true, cp.tz_name))}</div>
              <div>Wind ${cp.wind_mph.toFixed(0)} mph (gusts ${cp.gust_mph.toFixed(0)})</div>
              <div>Rain ${cp.rain_in_hr.toFixed(2)} in/hr · Snow ${cp.snow_in_hr.toFixed(2)} in/hr</div>
              <div>Temp ${cp.temp_f.toFixed(0)}°F</div>
@@ -269,7 +269,7 @@ export default function MapView({ plan, selectedId, onSelect, heat, hour, metric
       type: 'FeatureCollection',
       features: (selected?.stops ?? []).map((s) => ({
         type: 'Feature',
-        properties: { kind: s.kind, mile: s.mile, when: tzCp ? formatAt(s.start, tzCp.utc_offset_s, tzCp.tz) : '' },
+        properties: { kind: s.kind, mile: s.mile, when: tzCp ? formatAt(s.start, tzCp.utc_offset_s, tzCp.tz, true, tzCp.tz_name) : '' },
         geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
       })),
     })

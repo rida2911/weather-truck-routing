@@ -93,5 +93,6 @@ def forecasts(points: list[LonLat], start_ts: float, end_ts: float) -> dict:
             temp_f=[28.0 if lat > 39.5 else 52.0 for _ in rows],
             utc_offset_s=-6 * 3600,
             tz_abbr="CST",
+            tz_name="America/Chicago",
         )
     return out

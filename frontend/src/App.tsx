@@ -160,7 +160,7 @@ export default function App() {
             showHeat={showHeat}
             onShowHeat={setShowHeat}
             baseTs={heat?.hours[0] ?? Math.floor(plan.meta.departure / 3600) * 3600}
-            tz={{ offset: originCp.utc_offset_s, abbr: originCp.tz }}
+            tz={{ offset: originCp.utc_offset_s, abbr: originCp.tz, name: originCp.tz_name }}
             departure={plan.meta.departure}
             status={heatStatus}
             error={heatError}

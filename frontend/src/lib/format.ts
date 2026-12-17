@@ -3,8 +3,20 @@
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+/** "CST"/"CDT" from an IANA zone when the browser knows it; else the API's label (e.g. "GMT-6"). */
+function zoneLabel(ts: number, fallback: string, tzName?: string): string {
+  if (!tzName) return fallback
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tzName, timeZoneName: 'short' }).formatToParts(new Date(ts * 1000))
+    return parts.find((p) => p.type === 'timeZoneName')?.value ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
 /** withDay: true -> "Thu Dec 17, 1:00 PM CST"; false -> "Thu 1:00 PM CST" */
-export function formatAt(ts: number, offsetS: number, tz: string, withDay = true): string {
+export function formatAt(ts: number, offsetS: number, tzAbbr: string, withDay = true, tzName?: string): string {
+  const tz = zoneLabel(ts, tzAbbr, tzName)
   const d = new Date((ts + offsetS) * 1000)
   const h = d.getUTCHours()
   const m = d.getUTCMinutes().toString().padStart(2, '0')

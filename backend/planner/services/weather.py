@@ -33,6 +33,7 @@ class Series:
     temp_f: list[float]
     utc_offset_s: int = 0
     tz_abbr: str = "UTC"
+    tz_name: str = ""             # IANA zone, e.g. "America/Chicago"
 
     def at(self, ts: float) -> dict | None:
         """Linear interpolation at a unix time; None if outside the forecast range."""
@@ -93,6 +94,7 @@ def _parse(loc: dict) -> Series:
         temp_f=col("temperature_2m"),
         utc_offset_s=int(loc.get("utc_offset_seconds") or 0),
         tz_abbr=loc.get("timezone_abbreviation") or "UTC",
+        tz_name=loc.get("timezone") or "",
     )
 
 

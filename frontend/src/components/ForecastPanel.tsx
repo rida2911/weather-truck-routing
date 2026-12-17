@@ -13,7 +13,7 @@ interface Props {
   showHeat: boolean
   onShowHeat: (v: boolean) => void
   baseTs: number
-  tz: { offset: number; abbr: string }
+  tz: { offset: number; abbr: string; name?: string }
   departure: number
   status: 'loading' | 'error' | 'ready'
   error?: string | null
@@ -30,7 +30,7 @@ export default function ForecastPanel(p: Props) {
           {p.playing ? '❚❚' : '▶'}
         </button>
         <div className="fc-time">
-          <strong>{formatAt(ts, p.tz.offset, p.tz.abbr)}</strong>
+          <strong>{formatAt(ts, p.tz.offset, p.tz.abbr, true, p.tz.name)}</strong>
           <small>
             +{Math.floor(p.hour)}h forecast · {sinceDep < 0 ? 'before departure' : `${sinceDep.toFixed(1)}h after departure`}
           </small>

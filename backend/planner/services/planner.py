@@ -194,6 +194,7 @@ def score(prep: Prepared, series_by_key: dict) -> dict:
                 "lon": round(cp.point[0], 5), "lat": round(cp.point[1], 5),
                 "eta": int(eta),
                 "utc_offset_s": series.utc_offset_s, "tz": series.tz_abbr,
+                "tz_name": getattr(series, "tz_name", ""),
                 "wind_mph": round(wx["wind_mph"], 1), "gust_mph": round(wx["gust_mph"], 1),
                 "rain_in_hr": round(wx["rain_in_hr"], 3), "snow_in_hr": round(wx["snow_in_hr"], 3),
                 "temp_f": round(wx["temp_f"]),

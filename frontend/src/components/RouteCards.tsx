@@ -52,7 +52,7 @@ export default function RouteCards({ routes, selectedId, onSelect }: Props) {
             <div className="rc-stats">
               <div><b>{formatDuration(r.elapsed_s)}</b><small>{extra > 60 ? `+${formatDuration(extra)}` : 'fastest'}</small></div>
               <div><b>{miles(r.distance_mi)}</b><small>distance</small></div>
-              <div><b>{last ? formatAt(r.arrival, last.utc_offset_s, last.tz, true).replace(/^\w+ /, '') : '–'}</b><small>arrival</small></div>
+              <div><b>{last ? formatAt(r.arrival, last.utc_offset_s, last.tz, true, last.tz_name).replace(/^\w+ /, '') : '–'}</b><small>arrival</small></div>
             </div>
             <RiskBar route={r} />
             <div className="rc-risk">

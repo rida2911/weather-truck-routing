@@ -22,7 +22,7 @@ export default function RouteDetails({ route, onFocus }: Props) {
           {route.stops.map((s) => (
             <li key={`${s.kind}-${s.start}`}>
               <span className={`stop-dot ${s.kind}`} />
-              {s.kind === 'rest' ? '10h rest' : '30m break'} at mile {s.mile.toFixed(0)} · {formatAt(s.start, origin.utc_offset_s, origin.tz)}
+              {s.kind === 'rest' ? '10h rest' : '30m break'} at mile {s.mile.toFixed(0)} · {formatAt(s.start, origin.utc_offset_s, origin.tz, true, origin.tz_name)}
             </li>
           ))}
         </ul>
@@ -36,7 +36,7 @@ export default function RouteDetails({ route, onFocus }: Props) {
             {route.checkpoints.map((c) => (
               <tr key={c.mile} onClick={() => onFocus(c.lon, c.lat)} title={c.drivers.join(' · ') || 'Click to show on map'}>
                 <td>{c.mile.toFixed(0)}</td>
-                <td className="nowrap">{formatAt(c.eta, c.utc_offset_s, c.tz, false)}</td>
+                <td className="nowrap">{formatAt(c.eta, c.utc_offset_s, c.tz, false, c.tz_name)}</td>
                 <td className="nowrap">{c.wind_mph.toFixed(0)}<small> mph</small></td>
                 <td>{c.rain_in_hr.toFixed(2)}</td>
                 <td>{c.snow_in_hr.toFixed(2)}</td>
