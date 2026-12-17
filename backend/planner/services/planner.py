@@ -1,6 +1,8 @@
 """Trip planning: routes -> checkpoints -> weather at ETA -> risk -> recommendation."""
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -11,6 +13,7 @@ from .geo import M_PER_MILE, LonLat, TimedPolyline
 from .http import UpstreamError
 from .risk import LEVEL_NAMES, NO_TRAVEL, assess
 
+log = logging.getLogger(__name__)
 ROUTE_IDS = "ABC"
 MAX_HEATMAP_POINTS = 400
 HEATMAP_HOURS = 48
@@ -121,12 +124,16 @@ def explain(best: dict, others: list[dict]) -> str:
 def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs: float,
               interval_mi: int, hos_enabled: bool) -> dict:
     route_fn, forecast_fn, _ = _providers()
+    t0 = time.monotonic()
     options = route_fn(origin, destination, 3)
+    log.info("routing: %d options in %.1fs", len(options), time.monotonic() - t0)
 
     per_route_cps = [make_checkpoints(o.line, interval_mi, hos_enabled) for o in options]
     all_points = [cp.point for cps in per_route_cps for cp in cps]
     last_eta = departure_ts + max(cps[-1].elapsed_s for cps in per_route_cps)
+    t1 = time.monotonic()
     series_by_key = forecast_fn(all_points, departure_ts, last_eta)
+    log.info("weather: %d checkpoints in %.1fs", len(all_points), time.monotonic() - t1)
 
     routes = []
     for rid, opt, cps in zip(ROUTE_IDS, options, per_route_cps):
