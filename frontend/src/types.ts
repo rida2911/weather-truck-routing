@@ -68,6 +68,8 @@ export interface PlanResponse {
     hos: boolean
     mock: boolean
     level_names: string[]
+    weather_source: 'server' | 'client'
+    heatmap_fetch: { past_days: number; forecast_days: number }
   }
 }
 

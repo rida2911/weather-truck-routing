@@ -79,3 +79,54 @@ class PlanApi(SimpleTestCase):
     def test_geocode(self):
         r = self.client.get("/api/geocode", {"q": "dallas"})
         self.assertEqual(r.json()["results"][0]["label"], "Dallas, Tx")
+
+
+@override_settings(**MOCK)
+class TwoStepApi(SimpleTestCase):
+    def setUp(self):
+        cache.clear()
+
+    def post(self, url, payload):
+        return self.client.post(url, json.dumps(payload) if not isinstance(payload, str) else payload,
+                                content_type="application/json")
+
+    def test_prepare_then_score_matches_one_shot(self):
+        prep = self.post("/api/plan/prepare", body()).json()
+        self.assertEqual(prep["weather_source"], "server")  # mock mode always fetches on the server
+        self.assertTrue(prep["weather_fetch"]["points"])
+        scored = self.post("/api/plan/score", {"plan_id": prep["plan_id"]})
+        self.assertEqual(scored.status_code, 200)
+        one_shot = self.post("/api/plan", body()).json()
+        self.assertEqual(scored.json()["recommended_id"], one_shot["recommended_id"])
+        self.assertIn("heatmap_fetch", scored.json()["meta"])
+
+    def test_score_with_browser_forecasts(self):
+        from planner.services import mock as mk
+        prep = self.post("/api/plan/prepare", body()).json()
+        points = [tuple(p) for p in prep["weather_fetch"]["points"]]
+        now = datetime.now(timezone.utc).timestamp()
+        series = mk.forecasts(points, now, now + 3 * 86400)
+
+        def as_open_meteo(s):
+            return {"utc_offset_seconds": s.utc_offset_s, "timezone_abbreviation": s.tz_abbr,
+                    "hourly": {"time": s.times, "wind_speed_10m": s.wind_mph, "wind_gusts_10m": s.gust_mph,
+                               "rain": [v * 25.4 for v in s.rain_in], "showers": [0.0] * len(s.times),
+                               "snowfall": [v * 2.54 for v in s.snow_in], "temperature_2m": s.temp_f}}
+
+        from planner.services.weather import grid_key
+        forecasts = [as_open_meteo(series[grid_key(*p)]) for p in points]
+        r = self.post("/api/plan/score", {"plan_id": prep["plan_id"], "forecasts": forecasts})
+        self.assertEqual(r.status_code, 200)
+        server = self.post("/api/plan/score", {"plan_id": prep["plan_id"]}).json()
+        self.assertEqual(r.json()["recommended_id"], server["recommended_id"])
+        self.assertEqual([c["level"] for c in r.json()["routes"][0]["checkpoints"]],
+                         [c["level"] for c in server["routes"][0]["checkpoints"]])
+
+    def test_wrong_forecast_count_is_rejected(self):
+        prep = self.post("/api/plan/prepare", body()).json()
+        r = self.post("/api/plan/score", {"plan_id": prep["plan_id"], "forecasts": [{"hourly": {}}]})
+        self.assertEqual(r.status_code, 502)
+
+    def test_expired_plan(self):
+        r = self.post("/api/plan/score", {"plan_id": "00000000-0000-0000-0000-000000000000"})
+        self.assertEqual(r.status_code, 410)

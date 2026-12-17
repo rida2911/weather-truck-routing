@@ -12,3 +12,7 @@ services:
         value: .onrender.com
       - key: PROVIDERS
         value: live
+      # Render's shared outbound IPs hit Open-Meteo's free rate limit, so the
+      # browser fetches the forecast and the server does all the scoring.
+      - key: WEATHER_SOURCE
+        value: client

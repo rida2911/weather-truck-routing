@@ -12,6 +12,7 @@ const PLAY_HOURS_PER_SECOND = 3
 export default function App() {
   const [plan, setPlan] = useState<PlanResponse | null>(null)
   const [loading, setLoading] = useState(false)
+  const [stage, setStage] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [heat, setHeat] = useState<HeatResponse | null>(null)
@@ -29,7 +30,7 @@ export default function App() {
     setHeatStatus('loading')
     setHeatError(null)
     try {
-      const h = await fetchHeatmap(p.heatmap_grid.points, req.departure, req.load_lbs)
+      const h = await fetchHeatmap(p, req.departure, req.load_lbs)
       if (id !== seq.current) return
       setHeat(h)
       setHeatStatus('ready')
@@ -47,7 +48,7 @@ export default function App() {
     setError(null)
     setPlaying(false)
     try {
-      const p = await planTrip(req)
+      const p = await planTrip(req, (msg) => id === seq.current && setStage(msg))
       if (id !== seq.current) return
       setPlan(p)
       setHeat(null)
@@ -146,7 +147,7 @@ export default function App() {
           focus={focus}
         />
         {loading && (
-          <div className="map-loading"><span className="spinner" /> Routing and checking the forecast along each route…</div>
+          <div className="map-loading" role="status"><span className="spinner" /> {stage || 'Planning…'}</div>
         )}
         {plan && originCp && (
           <ForecastPanel

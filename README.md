@@ -109,8 +109,19 @@ frontend/src/
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/geocode?q=` | Place suggestions |
-| POST | `/api/plan` | Body: `{origin:{lat,lon}, destination:{lat,lon}, departure (ISO), load_lbs, interval_mi: 10\|25\|50, hos}`. Returns routes, checkpoints, ranking and heatmap grid |
-| POST | `/api/heatmap` | Body: `{points, departure, load_lbs}`. Returns 49 hourly frames of risk, wind, rain and snow |
+| POST | `/api/plan/prepare` | Body: `{origin:{lat,lon}, destination:{lat,lon}, departure (ISO), load_lbs, interval_mi: 10\|25\|50, hos}`. Builds routes, checkpoints and ETAs. Returns a `plan_id` and the forecast points needed |
+| POST | `/api/plan/score` | Body: `{plan_id, forecasts?}`. Scores risk, ranks routes and returns routes, checkpoints, the recommendation and the heatmap grid |
+| POST | `/api/plan` | Both steps in one call, with server-side weather |
+| POST | `/api/heatmap` | Body: `{points, departure, load_lbs, forecasts?}`. Returns 49 hourly frames of risk, wind, rain and snow |
+
+### Who fetches the weather
+
+Free weather APIs rate-limit by IP address, and shared hosts like Render send traffic from IPs used by many apps. Open-Meteo returned HTTP 429 to the server there. Planning therefore runs in two steps:
+
+1. Django works out the routes, checkpoints and ETAs, and lists the forecast points it needs.
+2. The forecast is fetched with the exact same Open-Meteo request either by the server (`WEATHER_SOURCE=server`, the default) or by the browser (`WEATHER_SOURCE=client`, used on Render). In browser mode the raw responses are posted back to Django.
+
+**All** unit conversion, interpolation, risk rules, ranking and heatmap scoring stay in Django in both modes. The browser is only a pass-through for the forecast download.
 
 ## Run locally
 

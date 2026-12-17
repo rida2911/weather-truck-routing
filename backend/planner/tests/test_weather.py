@@ -54,4 +54,13 @@ class Weather(SimpleTestCase):
 
     def test_horizon_check(self):
         with self.assertRaises(weather.UpstreamError):
-            weather._window_days(time.time(), time.time() + 20 * 86400)
+            weather.window_days(time.time(), time.time() + 20 * 86400)
+
+    def test_parse_client_data(self):
+        t0 = int(time.time() // 3600 * 3600)
+        out = weather.parse_client([(-96.8, 32.8)], [fake_location(t0)])
+        self.assertIn(weather.grid_key(-96.8, 32.8), out)
+        with self.assertRaises(weather.UpstreamError):
+            weather.parse_client([(-96.8, 32.8), (-90.0, 35.0)], [fake_location(t0)])
+        with self.assertRaises(weather.UpstreamError):
+            weather.parse_client([(-96.8, 32.8)], [{"hourly": "nope"}])

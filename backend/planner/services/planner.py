@@ -120,23 +120,65 @@ def explain(best: dict, others: list[dict]) -> str:
 
 
 # ---------------------------------------------------------------- main entry
+#
+# Planning runs in two steps so the forecast can be fetched either by the server or by
+# the browser (WEATHER_SOURCE=client). Free weather APIs rate-limit per IP, and the
+# outbound IPs of shared hosts such as Render are used by many apps at once.
+#   1. prepare(): routes, checkpoints and ETAs, plus the list of forecast points needed
+#   2. score():   weather at each ETA -> risk -> ranking -> response
 
-def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs: float,
-              interval_mi: int, hos_enabled: bool) -> dict:
-    route_fn, forecast_fn, _ = _providers()
+
+@dataclass
+class Prepared:
+    options: list
+    checkpoints: list[list[Checkpoint]]
+    departure_ts: float
+    load_lbs: float
+    interval_mi: int
+    hos_enabled: bool
+    grid: list[LonLat]
+    grid_spacing_mi: float
+
+    @property
+    def weather_points(self) -> list[tuple[float, float]]:
+        keys = (weather.grid_key(*cp.point) for cps in self.checkpoints for cp in cps)
+        return list(dict.fromkeys(keys))
+
+    @property
+    def last_eta(self) -> float:
+        return self.departure_ts + max(cps[-1].elapsed_s for cps in self.checkpoints)
+
+
+def prepare(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs: float,
+            interval_mi: int, hos_enabled: bool) -> Prepared:
+    route_fn = _providers()[0]
     t0 = time.monotonic()
     options = route_fn(origin, destination, 3)
     log.info("routing: %d options in %.1fs", len(options), time.monotonic() - t0)
+    checkpoints = [make_checkpoints(o.line, interval_mi, hos_enabled) for o in options]
+    grid, spacing = corridor_grid([o.line for o in options])
+    return Prepared(options, checkpoints, departure_ts, load_lbs, interval_mi, hos_enabled, grid, spacing)
 
-    per_route_cps = [make_checkpoints(o.line, interval_mi, hos_enabled) for o in options]
-    all_points = [cp.point for cps in per_route_cps for cp in cps]
-    last_eta = departure_ts + max(cps[-1].elapsed_s for cps in per_route_cps)
+
+def fetch_weather(prep: Prepared) -> dict:
+    """Server-side forecast fetch for a prepared plan."""
     t1 = time.monotonic()
-    series_by_key = forecast_fn(all_points, departure_ts, last_eta)
-    log.info("weather: %d checkpoints in %.1fs", len(all_points), time.monotonic() - t1)
+    series = _providers()[1](prep.weather_points, prep.departure_ts, prep.last_eta)
+    log.info("weather: %d points in %.1fs", len(series), time.monotonic() - t1)
+    return series
 
+
+def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs: float,
+              interval_mi: int, hos_enabled: bool) -> dict:
+    """One-shot planning with server-side weather (used by /api/plan and the tests)."""
+    prep = prepare(origin, destination, departure_ts, load_lbs, interval_mi, hos_enabled)
+    return score(prep, fetch_weather(prep))
+
+
+def score(prep: Prepared, series_by_key: dict) -> dict:
+    departure_ts, load_lbs, hos_enabled = prep.departure_ts, prep.load_lbs, prep.hos_enabled
     routes = []
-    for rid, opt, cps in zip(ROUTE_IDS, options, per_route_cps):
+    for rid, opt, cps in zip(ROUTE_IDS, prep.options, prep.checkpoints):
         line = opt.line
         total_mi = line.length_m / M_PER_MILE
         rows = []
@@ -198,7 +240,6 @@ def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs
         r["rank"] = rank
         r["recommended"] = rank == 1
     best = ordered[0]
-    grid, spacing = corridor_grid([o.line for o in options])
 
     notes = []
     if len(routes) < 3:
@@ -210,22 +251,29 @@ def plan_trip(origin: LonLat, destination: LonLat, departure_ts: float, load_lbs
         "routes": routes,
         "recommended_id": best["id"],
         "recommendation": explain(best, [r for r in routes if r is not best]),
-        "heatmap_grid": {"points": [list(p) for p in grid], "spacing_mi": spacing},
+        "heatmap_grid": {"points": [list(p) for p in prep.grid], "spacing_mi": prep.grid_spacing_mi},
         "notes": notes,
         "meta": {
-            "departure": int(departure_ts), "load_lbs": load_lbs, "interval_mi": interval_mi,
+            "departure": int(departure_ts), "load_lbs": load_lbs, "interval_mi": prep.interval_mi,
             "hos": hos_enabled, "mock": settings.PROVIDERS == "mock",
             "level_names": LEVEL_NAMES, "no_travel_level": NO_TRAVEL,
         },
     }
 
 
-def heatmap(points: list[LonLat], departure_ts: float, load_lbs: float) -> dict:
-    """Risk and raw weather at each grid point for every hour 0..48 after departure."""
-    _, forecast_fn, _ = _providers()
+def heatmap_hours(departure_ts: float) -> list[int]:
     base = int(departure_ts // 3600 * 3600)
-    hours = [base + h * 3600 for h in range(HEATMAP_HOURS + 1)]
-    series_by_key = forecast_fn(points, hours[0], hours[-1])
+    return [base + h * 3600 for h in range(HEATMAP_HOURS + 1)]
+
+
+def heatmap(points: list[LonLat], departure_ts: float, load_lbs: float, series_by_key: dict | None = None) -> dict:
+    """Risk and raw weather at each grid point for every hour 0..48 after departure.
+
+    ``series_by_key`` holds forecasts the browser fetched; when absent the server fetches them.
+    """
+    hours = heatmap_hours(departure_ts)
+    if series_by_key is None:
+        series_by_key = _providers()[1](points, hours[0], hours[-1])
     risk, wind, rain, snow = [], [], [], []
     for ts in hours:
         r_row, w_row, p_row, s_row = [], [], [], []

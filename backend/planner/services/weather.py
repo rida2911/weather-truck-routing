@@ -96,7 +96,7 @@ def _parse(loc: dict) -> Series:
     )
 
 
-def _window_days(start_ts: float, end_ts: float) -> tuple[int, int]:
+def window_days(start_ts: float, end_ts: float) -> tuple[int, int]:
     """(past_days, forecast_days) needed to cover [start_ts, end_ts]."""
     now = time.time()
     if end_ts > now + MAX_FORECAST_DAYS * 86400:
@@ -113,13 +113,7 @@ def _fetch_batch(keys: list[tuple[float, float]], past_days: int, forecast_days:
     params = {
         "latitude": ",".join(f"{lat:.4f}" for _, lat in keys),
         "longitude": ",".join(f"{lon:.4f}" for lon, _ in keys),
-        "hourly": HOURLY_VARS,
-        "wind_speed_unit": "mph",
-        "temperature_unit": "fahrenheit",
-        "timezone": "auto",
-        "timeformat": "unixtime",
-        "past_days": past_days,
-        "forecast_days": forecast_days,
+        **request_params(past_days, forecast_days),
     }
     if settings.OPEN_METEO_API_KEY:  # optional commercial plan (customer-api host)
         params["apikey"] = settings.OPEN_METEO_API_KEY
@@ -139,7 +133,7 @@ def _cache_key(key: tuple[float, float], past_days: int, forecast_days: int) -> 
 
 def forecasts(points: list[tuple[float, float]], start_ts: float, end_ts: float) -> dict:
     """Hourly series for each (lon, lat) point, keyed by its grid key."""
-    past_days, forecast_days = _window_days(start_ts, end_ts)
+    past_days, forecast_days = window_days(start_ts, end_ts)
     keys = list(dict.fromkeys(grid_key(lon, lat) for lon, lat in points))
     out: dict[tuple[float, float], Series] = {}
     missing: list[tuple[float, float]] = []
@@ -158,3 +152,31 @@ def forecasts(points: list[tuple[float, float]], start_ts: float, end_ts: float)
                 out[k] = series
                 cache.set(_cache_key(k, past_days, forecast_days), series, timeout=1800)
     return out
+
+
+MAX_CLIENT_HOURS = 24 * (MAX_FORECAST_DAYS + 2)
+
+
+def parse_client(points: list[tuple[float, float]], data: list) -> dict:
+    """Series from Open-Meteo responses that the browser fetched (same request parameters,
+    one location object per point, in the same order)."""
+    if not isinstance(data, list) or len(data) != len(points):
+        raise UpstreamError("weather", "forecast data does not match the requested points")
+    out = {}
+    for key, loc in zip(points, data):
+        if not isinstance(loc, dict) or not isinstance(loc.get("hourly"), dict):
+            raise UpstreamError("weather", "malformed forecast data")
+        times = loc["hourly"].get("time") or []
+        if not times or len(times) > MAX_CLIENT_HOURS:
+            raise UpstreamError("weather", "malformed forecast data")
+        out[grid_key(*key)] = _parse(loc)
+    return out
+
+
+def request_params(past_days: int, forecast_days: int) -> dict:
+    """Query parameters (besides latitude/longitude) shared with the browser."""
+    return {
+        "hourly": HOURLY_VARS, "wind_speed_unit": "mph", "temperature_unit": "fahrenheit",
+        "timezone": "auto", "timeformat": "unixtime",
+        "past_days": past_days, "forecast_days": forecast_days,
+    }

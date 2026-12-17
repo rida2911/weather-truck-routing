@@ -71,6 +71,10 @@ if not DEBUG:
 
 # ---- App settings -----------------------------------------------------------
 PROVIDERS = os.environ.get("PROVIDERS", "live")  # "live" or "mock" (offline demo / tests)
+# Who fetches the forecast: "server", or "client" (the browser, using the visitor's own
+# Open-Meteo quota; best on shared hosts whose outbound IPs hit free-tier rate limits).
+WEATHER_SOURCE = os.environ.get("WEATHER_SOURCE", "server")
+DATA_UPLOAD_MAX_MEMORY_SIZE = 8 * 1024 * 1024  # browser-fetched forecasts can be ~1 MB
 OSRM_URL = os.environ.get("OSRM_URL", "https://router.project-osrm.org")
 OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
 OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
